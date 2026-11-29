@@ -48,13 +48,15 @@ public class RegionalsTeleOp extends LinearOpMode {
     private VisionPortal visionPortal;
 
     // Mechanism Motors & Servos
-    private DcMotorEx turretMotor;
     private DcMotorEx intakeMotor;
     private DcMotorEx transferMotor;
-    private DcMotorEx shooterMotor;
     private Servo flipper;
 
-    private Servo pitch;
+    // Dedicated Shooter System with velocity compensation via hood/pitch angle
+    private ShooterSystem shooterSystem;
+
+    // Dedicated Turret Tracker with Pinpoint Heading memory
+    private TurretTracker turretTracker;
 
     private TurretTracker turretTracker;
 
@@ -113,12 +115,12 @@ public class RegionalsTeleOp extends LinearOpMode {
 
         // Init Subsystems
         SwerveDrive swerve = new SwerveDrive(telemetry, hardwareMap);
-        GoBildaPinpointDriver odo = hardwareMap.get(GoBildaPinpointDriver.class, "odo");
-        odo.setOffsets(-170.5, 42.023);
-        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
+        GoBildaPinpointDriver pin = hardwareMap.get(GoBildaPinpointDriver.class, "pin");
+        pin.setOffsets(-170.5, 42.023);
+        pin.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        pin.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.REVERSED);
-        swerve.updateOdo(odo);
+        swerve.updatePin(pin);
         // Shooting Status
 
 
@@ -137,13 +139,16 @@ public class RegionalsTeleOp extends LinearOpMode {
         backLeftMotor = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
 
         // Initialize Mechanism Hardware
-        turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
         intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
         transferMotor = hardwareMap.get(DcMotorEx.class, "transferMotor");
-        shooterMotor = hardwareMap.get(DcMotorEx.class, "shooterMotor");
         flipper = hardwareMap.get(Servo.class, "flipper");
 
-        pitch = hardwareMap.get(Servo.class, "pitch");
+        // Initialize Dedicated Shooter System (handles flywheel PID + velocity compensated pitch angle)
+        shooterSystem = new ShooterSystem(hardwareMap);
+
+        // Initialize Dedicated Turret Tracker (tracks vision & seamlessly falls back to Pinpoint heading)
+        turretTracker = new TurretTracker(hardwareMap);
+        turretTracker.setPin(pin);
 
         // Initialize Turret Tracker
         turretTracker = new TurretTracker(hardwareMap);
@@ -156,7 +161,6 @@ public class RegionalsTeleOp extends LinearOpMode {
 
         telemetry.addLine("Initialized. Waiting for start...");
         telemetry.update();
-        double angle = 0;
 
         waitForStart();
         if (isStopRequested()) return;
@@ -183,9 +187,9 @@ public class RegionalsTeleOp extends LinearOpMode {
             telemetry.addData("Turret Mode", turretTracker.getTrackerState());
 
             if (gamepad1.a){
-                angle = angle + 0.001;
+                shooterSystem.adjustBasePitch(0.001);
             } else if (gamepad1.y){
-                angle = angle - 0.001;
+                shooterSystem.adjustBasePitch(-0.001);
             }
             if (pixelErrorX != -99999) {
                 // 1. Pass raw sensor Y into the Kalman filter first
@@ -235,8 +239,11 @@ public class RegionalsTeleOp extends LinearOpMode {
                 TARGET_SHOOTER_RPM = TARGET_SHOOTER_RPM + 50;
             }
 
-            // ------------------- 4. MECHANISM CONTROL & STATE MACHINE -------------------
-            // Continuous shooter PID targeting 3500 RPM
+            // ------------------- 4. MECHANISM CONTROL & SHOOTER UPDATE -------------------
+            // Enable/disable flywheel via left trigger
+            shooterSystem.setEnabled(!gamepad1.left_trigger_pressed);
+            // update() executes flywheel PID & velocity-compensated hood/pitch servo angle
+            shooterSystem.update();
 
             if (!gamepad1.left_trigger_pressed){
                 double currentTicksPerSec = shooterMotor.getVelocity();
@@ -275,7 +282,7 @@ public class RegionalsTeleOp extends LinearOpMode {
 
                     break;
             }
-            odo.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
+            pin.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
 
             // 1. Inputs
             double driveScale = SwerveTeleOpConfig.DRIVE_SPEED_SCALAR;
@@ -478,6 +485,16 @@ public class RegionalsTeleOp extends LinearOpMode {
 
                 telemetry.addData("Tag Spacing", lastTagSpacing);*/
 
+
+                // --- 1x4 Horizontal AprilTag Line Regression ---
+                // Reconstructs center and calculates base hood position from the 1x4 cluster
+                // even when only a subset of tags (1..3) is visible
+                shooterSystem.updateClusterRegression(detections, targetClusterStart, lastTagSpacing);
+
+                telemetry.addData("Regression Active", shooterSystem.isRegressionActive());
+                telemetry.addData("Estimated Dist", "%.1f in", shooterSystem.getLastEstimatedDist());
+                telemetry.addData("Cluster Bearing", "%.1f deg", shooterSystem.getLastClusterBearing());
+                telemetry.addData("Cluster Yaw", "%.1f deg", shooterSystem.getLastClusterYaw());
 
                 if (num==0){
                     returnValue = 320-centreX;
