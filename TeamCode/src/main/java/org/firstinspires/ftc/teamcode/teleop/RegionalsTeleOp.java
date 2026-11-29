@@ -26,8 +26,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.List;
-
-@TeleOp(name = "Regionals TeleOp", group = "Comp")
+@Deprecated
+@TeleOp(name = "Regionals TeleOp", group = "Old")
 public class RegionalsTeleOp extends LinearOpMode {
 
     // Drive Motors (Diffy)
