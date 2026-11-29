@@ -17,7 +17,7 @@ import com.seattlesolvers.solverslib.controller.PIDFController;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.BuiltinCameraDirection;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
-import org.firstinspires.ftc.teamcode.maths.KalmanFilter;
+import org.firstinspires.ftc.teamcode.subsystems.ShooterSystem;
 import org.firstinspires.ftc.teamcode.subsystems.SwerveDrive;
 import org.firstinspires.ftc.teamcode.subsystems.TurretTracker;
 import org.firstinspires.ftc.teamcode.util.drivers.GoBildaPinpointDriver;
@@ -58,8 +58,6 @@ public class RegionalsTeleOp extends LinearOpMode {
     // Dedicated Turret Tracker with Pinpoint Heading memory
     private TurretTracker turretTracker;
 
-    private TurretTracker turretTracker;
-
     // Diffy drive tuning & readiness
     public static double kP1 = 0.7;
     public static double kP2 = 0.7;
@@ -70,13 +68,7 @@ public class RegionalsTeleOp extends LinearOpMode {
     public static double FLIPPER_DOWN = 0.0;
     public static double FLIPPER_UP = 1.0;
 
-    // Shooter PID (target 3500 RPM)
-    private final PIDFController shooterPid = new PIDFController(0.00481, 0, 0, 0.00026);
-    public static double SHOOTER_TICKS_PER_REV = 28.0;
-    public static double TARGET_SHOOTER_RPM = 2100;
-
     // State Machine States
-
     public enum RobotState {
         INTAKING,
         IDLE,
@@ -93,19 +85,10 @@ public class RegionalsTeleOp extends LinearOpMode {
     private boolean lastDpadDown = false;
     private boolean lastDpadUp = false;
 
-    protected boolean isBlueAlliance = true;
-
-    public void setAlliance(boolean isBlue) {
-        this.isBlueAlliance = isBlue;
-    }
+    private static final boolean BLUE_ALLIANCE = true;
 
     private double lastTagSpacing = 40;
     private String lastDetectedCell = "NONE";
-
-    // Kalman filter parameters on sensor input (raw AprilTag pixel Y measurement)
-    public static double KALMAN_SENSOR_Q = 0.08; // Process noise (responsiveness to true robot motion)
-    public static double KALMAN_SENSOR_R = 12.0; // Measurement noise (rejection of optical sensor noise)
-    private final KalmanFilter sensorKalmanFilterY = new KalmanFilter(KALMAN_SENSOR_Q, KALMAN_SENSOR_R);
 
 
 
@@ -150,14 +133,7 @@ public class RegionalsTeleOp extends LinearOpMode {
         turretTracker = new TurretTracker(hardwareMap);
         turretTracker.setPin(pin);
 
-        // Initialize Turret Tracker
-        turretTracker = new TurretTracker(hardwareMap);
-        if (odo != null) {
-            turretTracker.setOdo(odo);
-        }
-
         transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
 
         telemetry.addLine("Initialized. Waiting for start...");
         telemetry.update();
@@ -171,7 +147,7 @@ public class RegionalsTeleOp extends LinearOpMode {
             double pixelErrorX = telemetryAprilTag(0);
             double pixelY = telemetryAprilTag(1);
 
-            // Update Turret Tracker with vision error & Pinpoint heading
+            // Update Turret Tracker with vision error & odometry heading
             double turretPower = turretTracker.update(pixelErrorX, lastDetectedCell);
 
             FtcDashboard dashboard = FtcDashboard.getInstance();
@@ -185,29 +161,14 @@ public class RegionalsTeleOp extends LinearOpMode {
 
             telemetry.addData("Turret Pos", "%.0f", turretTracker.getTurretPosition());
             telemetry.addData("Turret Mode", turretTracker.getTrackerState());
+            telemetry.addData("Chassis Yaw Rate", "%.1f deg/s", turretTracker.getBotYawRateDegSec());
 
+            // Manual base pitch adjustments
             if (gamepad1.a){
                 shooterSystem.adjustBasePitch(0.001);
             } else if (gamepad1.y){
                 shooterSystem.adjustBasePitch(-0.001);
             }
-            if (pixelErrorX != -99999) {
-                // 1. Pass raw sensor Y into the Kalman filter first
-                sensorKalmanFilterY.setParameters(KALMAN_SENSOR_Q, KALMAN_SENSOR_R);
-                double filteredY = sensorKalmanFilterY.update(pixelY);
-
-                // 2. Use the filtered sensor measurement to compute the regression
-                angle = 0.0022 * filteredY + 0.0643;
-
-                telemetry.addData("raw Y", "%.1f", pixelY);
-                telemetry.addData("filtered Y", "%.1f", filteredY);
-            } else {
-                sensorKalmanFilterY.reset();
-            }
-
-            telemetry.addData("angle", angle);
-            telemetry.addData("x", pixelErrorX);
-            pitch.setPosition(angle);
 
             // ------------------- 2. STATE TRANSITIONS (R1 / L1) -------------------
             boolean currentR1 = gamepad1.right_bumper;
@@ -225,19 +186,19 @@ public class RegionalsTeleOp extends LinearOpMode {
                 stateTimer.reset();
             }
 
+            // ------------------- 3. MANUAL FLIPPER CONTROLS -------------------
+            boolean currentDpadDown = gamepad1.dpad_down;
+            boolean currentDpadUp = gamepad1.dpad_up;
 
-            if (gamepad1.dpad_down) {
-                TARGET_SHOOTER_RPM = TARGET_SHOOTER_RPM - 100;
+            if (currentDpadDown && !lastDpadDown) {
+                flipper.setPosition(FLIPPER_DOWN);
             }
-            if (gamepad1.dpad_up) {
-                TARGET_SHOOTER_RPM = TARGET_SHOOTER_RPM + 100;
+            if (currentDpadUp && !lastDpadUp) {
+                flipper.setPosition(FLIPPER_UP);
             }
-            if (gamepad1.dpad_left) {
-                TARGET_SHOOTER_RPM = TARGET_SHOOTER_RPM - 50;
-            }
-            if (gamepad1.dpad_right) {
-                TARGET_SHOOTER_RPM = TARGET_SHOOTER_RPM + 50;
-            }
+
+            lastDpadDown = currentDpadDown;
+            lastDpadUp = currentDpadUp;
 
             // ------------------- 4. MECHANISM CONTROL & SHOOTER UPDATE -------------------
             // Enable/disable flywheel via left trigger
@@ -245,21 +206,11 @@ public class RegionalsTeleOp extends LinearOpMode {
             // update() executes flywheel PID & velocity-compensated hood/pitch servo angle
             shooterSystem.update();
 
-            if (!gamepad1.left_trigger_pressed){
-                double currentTicksPerSec = shooterMotor.getVelocity();
-                double currentRPM = (-currentTicksPerSec * 60.0) / SHOOTER_TICKS_PER_REV;
-                shooterPid.setSetPoint(TARGET_SHOOTER_RPM);
-                double shooterPower = shooterPid.calculate(currentRPM);
-                shooterMotor.setPower(shooterPower);
-                //telemetry.addData("Shooter RPM", "%.0f / %.0f", currentRPM, TARGET_SHOOTER_RPM);
-            } else{
-                shooterMotor.setPower(0);
-            }
-            telemetry.addData("angle", angle);
-            double currentTicksPerSec = shooterMotor.getVelocity();
-            double currentRPM = (-currentTicksPerSec * 60.0) / SHOOTER_TICKS_PER_REV;
-            telemetry.addData("Shooter RPM", "%.0f / %.0f", currentRPM, TARGET_SHOOTER_RPM);
-            telemetry.update();
+            telemetry.addData("Shooter RPM", "%.0f / %.0f", shooterSystem.getCurrentRPM(), shooterSystem.getActiveTargetRPM());
+            telemetry.addData("Base Pitch", "%.3f", shooterSystem.getBasePitch());
+            telemetry.addData("Compensated Pitch", "%.3f", shooterSystem.getCompensatedPitch());
+            telemetry.addData("Turret Offset", "%.1f px", turretTracker.getAimOffsetPixels());
+            telemetry.addData("RPM Error", "%.0f", shooterSystem.getRpmError());
 
             // State behaviors
             switch (currentState) {
@@ -278,8 +229,7 @@ public class RegionalsTeleOp extends LinearOpMode {
                 case SHOOTING:
                     // On shooting: run both intake and transfer to feed shooter
                     intakeMotor.setPower(1.0);
-                    transferMotor.setVelocity(300*145.1);
-
+                    transferMotor.setPower(1.0);
                     break;
             }
             pin.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
@@ -333,9 +283,8 @@ public class RegionalsTeleOp extends LinearOpMode {
         backLeftMotor.setPower(0);
         intakeMotor.setPower(0);
         transferMotor.setPower(0);
-        shooterMotor.setPower(0);
-        if (turretTracker != null) turretTracker.stop();
-        else turretMotor.setPower(0);
+        shooterSystem.stop();
+        turretTracker.stop();
     }
     private void initAprilTag() {
         // Create AprilTag processor configured with ThriftyCam / ThriftestCam lens intrinsics
@@ -344,7 +293,7 @@ public class RegionalsTeleOp extends LinearOpMode {
                 .setNumThreads(4)                                      // Parallel processing for fast detection
                 .build();
 
-
+        // Set decimation to 1.0f (full resolution) for maximum detection range on distant AprilTags
         aprilTag.setDecimation(1.0f);
 
         VisionPortal.Builder builder = new VisionPortal.Builder();
@@ -368,21 +317,19 @@ public class RegionalsTeleOp extends LinearOpMode {
     private double telemetryAprilTag(int num) {
         double returnValue = -99999;
         if (visionPortal != null) {
-            //telemetry.addData("VisionPortal FPS", "%.1f", visionPortal.getFps());
+            telemetry.addData("VisionPortal FPS", "%.1f", visionPortal.getFps());
         }
 
         if (aprilTag != null) {
 
             List<AprilTagDetection> detections = aprilTag.getDetections();
 
-            // AprilTag ID ranges:
-            // BLUE AUDIENCE: 38-39-40-41 (start 38) | BLUE SCORING: 42-43-44-45 (start 42)
-            // RED SCORING:   30-31-32-33 (start 30) | RED AUDIENCE: 34-35-36-37 (start 34)
-            int audienceStart = isBlueAlliance ? 38 : 34;
-            int scoringStart  = isBlueAlliance ? 42 : 30;
+            // Determine ID ranges for the selected alliance
+            int audienceStart = BLUE_ALLIANCE ? 38 : 34;
+            int farStart = BLUE_ALLIANCE ? 42 : 30;
 
             int audienceCount = 0;
-            int scoringCount = 0;
+            int farCount = 0;
 
             // Count tags belonging to each CELL
             for (AprilTagDetection detection : detections) {
@@ -392,20 +339,20 @@ public class RegionalsTeleOp extends LinearOpMode {
 
                     audienceCount++;
 
-                } else if (detection.id >= scoringStart &&
-                        detection.id <= scoringStart + 3) {
+                } else if (detection.id >= farStart &&
+                        detection.id <= farStart + 3) {
 
-                    scoringCount++;
+                    farCount++;
                 }
             }
 
             // Automatically select the more likely CELL
-            boolean audienceSide = audienceCount >= scoringCount;
+            boolean audienceSide = audienceCount >= farCount;
 
             int targetClusterStart = audienceSide
-                    ? audienceStart : scoringStart;
+                    ? audienceStart : farStart;
 
-            int count = audienceSide ? audienceCount : scoringCount;
+            int count = audienceSide ? audienceCount : farCount;
 
             FtcDashboard dashboard = FtcDashboard.getInstance();
             TelemetryPacket packet = new TelemetryPacket();
@@ -464,9 +411,9 @@ public class RegionalsTeleOp extends LinearOpMode {
                         + (1.5 - averageIndex) * lastTagSpacing;
 
                 double centreY = sumY / count;
-                lastDetectedCell = audienceSide ? "AUDIENCE" : "SCORING";
+                lastDetectedCell = audienceSide ? "AUDIENCE" : "FAR";
 
-                /*telemetry.addData("Alliance",
+                telemetry.addData("Alliance",
                         BLUE_ALLIANCE ? "BLUE" : "RED");
 
                 telemetry.addData("Selected CELL",
@@ -483,8 +430,7 @@ public class RegionalsTeleOp extends LinearOpMode {
                 telemetry.addData("Centre X", centreX);
                 telemetry.addData("Centre Y", centreY);
 
-                telemetry.addData("Tag Spacing", lastTagSpacing);*/
-
+                telemetry.addData("Tag Spacing", lastTagSpacing);
 
                 // --- 1x4 Horizontal AprilTag Line Regression ---
                 // Reconstructs center and calculates base hood position from the 1x4 cluster
@@ -505,6 +451,7 @@ public class RegionalsTeleOp extends LinearOpMode {
 
             } else {
 
+                telemetry.addData("Goal Centre", "No matching tags detected");
             }
 
             dashboard.sendTelemetryPacket(packet);
