@@ -26,8 +26,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.List;
-
-@TeleOp(name = "Regionals TeleOp", group = "Comp")
+@Deprecated
+@TeleOp(name = "Regionals TeleOp", group = "Old")
 public class RegionalsTeleOp extends LinearOpMode {
 
     // Drive Motors (Diffy)
@@ -56,6 +56,8 @@ public class RegionalsTeleOp extends LinearOpMode {
     private ShooterSystem shooterSystem;
 
     // Dedicated Turret Tracker with Pinpoint Heading memory
+    private TurretTracker turretTracker;
+
     private TurretTracker turretTracker;
 
     private TurretTracker turretTracker;
@@ -156,6 +158,12 @@ public class RegionalsTeleOp extends LinearOpMode {
             turretTracker.setOdo(odo);
         }
 
+        // Initialize Turret Tracker
+        turretTracker = new TurretTracker(hardwareMap);
+        if (odo != null) {
+            turretTracker.setOdo(odo);
+        }
+
         transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
 
@@ -190,6 +198,19 @@ public class RegionalsTeleOp extends LinearOpMode {
                 shooterSystem.adjustBasePitch(0.001);
             } else if (gamepad1.y){
                 shooterSystem.adjustBasePitch(-0.001);
+            }
+            if (pixelErrorX != -99999) {
+                // 1. Pass raw sensor Y into the Kalman filter first
+                sensorKalmanFilterY.setParameters(KALMAN_SENSOR_Q, KALMAN_SENSOR_R);
+                double filteredY = sensorKalmanFilterY.update(pixelY);
+
+                // 2. Use the filtered sensor measurement to compute the regression
+                angle = 0.0022 * filteredY + 0.0643;
+
+                telemetry.addData("raw Y", "%.1f", pixelY);
+                telemetry.addData("filtered Y", "%.1f", filteredY);
+            } else {
+                sensorKalmanFilterY.reset();
             }
             if (pixelErrorX != -99999) {
                 // 1. Pass raw sensor Y into the Kalman filter first
@@ -485,16 +506,6 @@ public class RegionalsTeleOp extends LinearOpMode {
 
                 telemetry.addData("Tag Spacing", lastTagSpacing);*/
 
-
-                // --- 1x4 Horizontal AprilTag Line Regression ---
-                // Reconstructs center and calculates base hood position from the 1x4 cluster
-                // even when only a subset of tags (1..3) is visible
-                shooterSystem.updateClusterRegression(detections, targetClusterStart, lastTagSpacing);
-
-                telemetry.addData("Regression Active", shooterSystem.isRegressionActive());
-                telemetry.addData("Estimated Dist", "%.1f in", shooterSystem.getLastEstimatedDist());
-                telemetry.addData("Cluster Bearing", "%.1f deg", shooterSystem.getLastClusterBearing());
-                telemetry.addData("Cluster Yaw", "%.1f deg", shooterSystem.getLastClusterYaw());
 
                 if (num==0){
                     returnValue = 320-centreX;
