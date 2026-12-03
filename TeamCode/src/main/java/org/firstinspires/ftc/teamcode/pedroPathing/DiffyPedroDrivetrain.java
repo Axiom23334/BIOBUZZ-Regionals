@@ -1,80 +1,197 @@
+
 package org.firstinspires.ftc.teamcode.pedroPathing;
 
-import com.pedropathing.drivetrain.CustomDrivetrain;
+import com.acmerobotics.dashboard.FtcDashboard;
+
+import com.pedropathing.drivetrain.Drivetrain;
+import com.pedropathing.math.Vector;
+
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
-import org.firstinspires.ftc.teamcode.subsystems.DiffyDriveSubsystem;
+import org.firstinspires.ftc.teamcode.subsystems.SwerveDrive;
+import org.firstinspires.ftc.teamcode.teleop.SwerveTeleOpConfig;
 
-/**
- * Pedro Pathing CustomDrivetrain that routes autonomous driving commands
- * to DiffyDriveSubsystem using the exact differential logic from diffyCode.
- */
-public class DiffyPedroDrivetrain extends CustomDrivetrain {
+import java.util.Iterator;
 
-    private final DiffyDriveSubsystem diffyDrive;
+public class DiffyPedroDrivetrain extends Drivetrain {
+
+    private final SwerveDrive swerveDrive;
+    private final HardwareMap hardwareMap;
+
+    // Last commanded movement
+    private double lastForward = 0;
+    private double lastStrafe = 0;
+    private double lastRotation = 0;
+
+    // Values set by Pedro's velocity tuners
+    private double forwardVelocity = 0;
+    private double lateralVelocity = 0;
 
     public DiffyPedroDrivetrain(HardwareMap hardwareMap) {
-        this.diffyDrive = new DiffyDriveSubsystem(hardwareMap);
-    }
 
-    public DiffyPedroDrivetrain(DiffyDriveSubsystem diffyDrive) {
-        this.diffyDrive = diffyDrive;
-    }
+        this.hardwareMap = hardwareMap;
 
-    public DiffyDriveSubsystem getDiffyDriveSubsystem() {
-        return diffyDrive;
-    }
+        swerveDrive = new SwerveDrive(
+                FtcDashboard.getInstance().getTelemetry(),
+                hardwareMap
+        );
 
-    @Override
-    public void arcadeDrive(double forward, double strafe, double rotation) {
-        // Pedro Pathing: forward = -gamepad1.left_stick_y, strafe = gamepad1.left_stick_x
-        // diffyCode: x = gamepad1.left_stick_y, y = gamepad1.left_stick_x
-        diffyDrive.drive(forward, strafe);
+        nominalVoltage = 12.0;
+        maxPowerScaling = 1.0;
     }
 
     @Override
-    public void updateConstants() {
-        // No-op for custom diffy drivetrain
+    public double[] calculateDrive(
+            Vector correctivePower,
+            Vector headingPower,
+            Vector pathingPower,
+            double robotHeading) {
+
+        // Combine Pedro's translational vectors
+        Vector translation = correctivePower.plus(pathingPower);
+
+        // Field-relative components
+        double fieldX = translation.getXComponent();
+        double fieldY = translation.getYComponent();
+
+        // Convert field-relative movement to robot-relative movement
+        double cos = Math.cos(robotHeading);
+        double sin = Math.sin(robotHeading);
+
+        double forward = fieldX * cos + fieldY * sin;
+        double strafe = -fieldX * sin + fieldY * cos;
+
+        // Pedro heading vector magnitude represents rotation
+        double rotation = -headingPower.getMagnitude();
+
+        // Apply Pedro's maximum power scaling
+        forward *= maxPowerScaling;
+        strafe *= maxPowerScaling;
+        rotation *= maxPowerScaling;
+
+        return new double[] {
+                forward,
+                strafe,
+                rotation
+        };
+    }
+
+    @Override
+    public void runDrive(double[] drivePowers) {
+
+        if (drivePowers == null || drivePowers.length < 3) {
+            breakFollowing();
+            return;
+        }
+
+        lastForward = drivePowers[0];
+        lastStrafe = drivePowers[1];
+        lastRotation = drivePowers[2];
+
+        // Stop all motors if Pedro requests no movement
+        if (Math.abs(lastForward) < 0.001 &&
+                Math.abs(lastStrafe) < 0.001 &&
+                Math.abs(lastRotation) < 0.001) {
+
+            swerveDrive.stopMotors();
+            return;
+        }
+
+        swerveDrive.drive(
+                lastStrafe,
+                lastForward,
+                lastRotation,
+
+                SwerveTeleOpConfig.module1Adjust,
+                SwerveTeleOpConfig.module2Adjust,
+                SwerveTeleOpConfig.module3Adjust,
+
+                SwerveTeleOpConfig.Kp1,
+                SwerveTeleOpConfig.Kd1,
+                SwerveTeleOpConfig.Ki1,
+                SwerveTeleOpConfig.Kf1,
+                SwerveTeleOpConfig.Kl1,
+
+                SwerveTeleOpConfig.Kp2,
+                SwerveTeleOpConfig.Kd2,
+                SwerveTeleOpConfig.Ki2,
+                SwerveTeleOpConfig.Kf2,
+                SwerveTeleOpConfig.Kl2,
+
+                false,
+                SwerveTeleOpConfig.IMU_POLARITY,
+                SwerveTeleOpConfig.ROBOT_RADIUS
+        );
     }
 
     @Override
     public void breakFollowing() {
-        diffyDrive.stop();
+        lastForward = 0;
+        lastStrafe = 0;
+        lastRotation = 0;
+
+        swerveDrive.stopMotors();
+    }
+
+    @Override
+    public void updateConstants() {
+        // No additional drivetrain constants to update
     }
 
     @Override
     public void startTeleopDrive() {
-        // Handled by SolversLib CommandOpMode in TeleOp
+        // Not used by this autonomous drivetrain adapter
     }
 
     @Override
     public void startTeleopDrive(boolean brakeMode) {
-        // Handled by SolversLib CommandOpMode in TeleOp
+        // Not used by this autonomous drivetrain adapter
     }
 
+    // Pedro forward velocity calibration
     @Override
     public double xVelocity() {
-        return 60.0;
+        return forwardVelocity;
     }
 
+    @Override
+    public void setXVelocity(double xMovement) {
+        forwardVelocity = xMovement;
+    }
+
+    // Pedro lateral velocity calibration
     @Override
     public double yVelocity() {
-        return 60.0;
+        return lateralVelocity;
     }
 
     @Override
-    public void setXVelocity(double xMovement) {}
-
-    @Override
-    public void setYVelocity(double yMovement) {}
+    public void setYVelocity(double yMovement) {
+        lateralVelocity = yMovement;
+    }
 
     @Override
     public double getVoltage() {
+
+        Iterator<VoltageSensor> iterator =
+                hardwareMap.voltageSensor.iterator();
+
+        if (iterator.hasNext()) {
+            return iterator.next().getVoltage();
+        }
+
         return 12.0;
     }
 
     @Override
     public String debugString() {
-        return "DiffyPedroDrivetrain";
+
+        return "Diffy Pedro Drivetrain\n" +
+                "Forward: " + lastForward + "\n" +
+                "Strafe: " + lastStrafe + "\n" +
+                "Rotation: " + lastRotation + "\n" +
+                "Forward velocity: " + forwardVelocity + "\n" +
+                "Lateral velocity: " + lateralVelocity;
     }
 }

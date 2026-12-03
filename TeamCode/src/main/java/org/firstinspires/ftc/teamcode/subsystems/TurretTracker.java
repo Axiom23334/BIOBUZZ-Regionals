@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -30,9 +31,9 @@ public class TurretTracker {
     // Vision Control Gains (Primary Driver)
     // Note: pixelErrorX = 320 - centreX. positive pixelErrorX means target is LEFT.
     // Negative motor power rotates turret LEFT on this robot hardware.
-    public static double KP_VISION = -0.0018;   // Proportional vision gain (negative)
+    public static double KP_VISION = -0.0025;   // Proportional vision gain (negative)
     public static double KD_VISION = 0.00015;   // Velocity damping gain (positive)
-    public static double MIN_MOVE_POWER = 0.05; // Overcome static motor friction
+    public static double MIN_MOVE_POWER = 0.1; // Overcome static motor friction
     public static double MAX_POWER = 0.85;      // Maximum motor power clamp
 
     // Pinpoint Position Holding Gains (When vision drops)
@@ -64,6 +65,7 @@ public class TurretTracker {
     public TurretTracker(HardwareMap hardwareMap) {
         turretMotor = hardwareMap.get(DcMotorEx.class, "turretMotor");
         turretMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        turretMotor.setDirection(DcMotorSimple.Direction.REVERSE);
         dtTimer.reset();
         visionLossTimer.reset();
     }

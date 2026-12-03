@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.acmerobotics.dashboard.FtcDashboard;
-import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.robotcore.hardware.AnalogInput;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -14,14 +12,16 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.teamcode.maths.PIDcontroller;
 import org.firstinspires.ftc.teamcode.maths.mathsOperations;
 import org.firstinspires.ftc.teamcode.maths.swerveKinematics;
-import org.firstinspires.ftc.teamcode.teleop.SwerveTeleOpConfig;
+import org.firstinspires.ftc.teamcode.util.Pose2d;
 import org.firstinspires.ftc.teamcode.util.drivers.GoBildaPinpointDriver;
 import org.firstinspires.ftc.teamcode.utility.myDcMotorEx;
+import org.firstinspires.ftc.teamcode.teleop.SwerveTeleOpConfig;
 
 public class SwerveDrive {
 
     private GoBildaPinpointDriver odo;
     private final myDcMotorEx mod1m1, mod1m2, mod2m1, mod2m2;
+    private final AnalogInput mod1E, mod2E;
     private Telemetry telemetry;
 
     // PIDs
@@ -50,11 +50,15 @@ public class SwerveDrive {
         this.telemetry = telemetry;
 
         // --- Hardware Mapping ---
-        mod1m1 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "frontRightMotor"));
-        mod1m2 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "backRightMotor"));
-        mod2m1 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "frontLeftMotor"));
-        mod2m2 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "backLeftMotor"));
+        mod1m1 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "frontLeftMotor"));
+        mod1m2 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "backLeftMotor"));
+        mod2m1 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "frontRightMotor"));
+        mod2m2 = new myDcMotorEx(hardwareMap.get(DcMotorEx.class, "backRightMotor"));
 
+
+
+        mod1E = hardwareMap.get(AnalogInput.class, "mod1E");
+        mod2E = hardwareMap.get(AnalogInput.class, "mod2E");
 
         // --- Motor Defaults ---
         myDcMotorEx[] allMotors = {mod1m1, mod1m2, mod2m1, mod2m2};
@@ -67,8 +71,10 @@ public class SwerveDrive {
 
         // --- Motor Reversals ---
         // Only bottom motors are reversed (Coaxial standard)
-        mod1m2.setDirection(DcMotorSimple.Direction.FORWARD);
-        mod2m2.setDirection(DcMotorSimple.Direction.FORWARD);
+        mod1m2.setDirection(DcMotorSimple.Direction.REVERSE);
+        mod1m1.setDirection(DcMotorSimple.Direction.REVERSE);
+        mod2m1.setDirection(DcMotorSimple.Direction.REVERSE);
+        mod2m2.setDirection(DcMotorSimple.Direction.REVERSE);
 
 
     }
@@ -77,11 +83,16 @@ public class SwerveDrive {
         drive(strafe, forward, rot, SwerveTeleOpConfig.module1Adjust,
                 SwerveTeleOpConfig.module2Adjust,
                 SwerveTeleOpConfig.module3Adjust,
-                SwerveTeleOpConfig.Kp,
-                SwerveTeleOpConfig.Kd,
-                SwerveTeleOpConfig.Ki,
-                SwerveTeleOpConfig.Kf,
-                SwerveTeleOpConfig.Kl,
+                SwerveTeleOpConfig.Kp1,
+                SwerveTeleOpConfig.Kd1,
+                SwerveTeleOpConfig.Ki1,
+                SwerveTeleOpConfig.Kf1,
+                SwerveTeleOpConfig.Kl1,
+                SwerveTeleOpConfig.Kp2,
+                SwerveTeleOpConfig.Kd2,
+                SwerveTeleOpConfig.Ki2,
+                SwerveTeleOpConfig.Kf2,
+                SwerveTeleOpConfig.Kl2,
                 SwerveTeleOpConfig.FIELD_CENTRIC,
                 SwerveTeleOpConfig.IMU_POLARITY,
                 SwerveTeleOpConfig.ROBOT_RADIUS);
@@ -89,7 +100,8 @@ public class SwerveDrive {
 
     public void drive(double strafe, double forward, double rot,
                       double m1Offset, double m2Offset, double m3Offset,
-                      double Kp, double Kd, double Ki, double Kf, double Kl,
+                      double Kp1, double Kd1, double Ki1, double Kf1, double Kl1,
+                      double Kp2, double Kd2, double Ki2, double Kf2, double Kl2,
                       boolean fieldCentric, double imuPolarity, double robotRadius) {
 
         HEADING_LOCK_DEADBAND = SwerveTeleOpConfig.HEADING_LOCK_DEADBAND;
@@ -109,12 +121,14 @@ public class SwerveDrive {
         }
 
         // 1. Update PID Coefficients
-        mod1PID.setPIDgains(Kp, Kd, Ki, Kf, Kl);
-        mod2PID.setPIDgains(Kp, Kd, Ki, Kf, Kl);
+        mod1PID.setPIDgains(Kp1, Kd1, Ki1, Kf1, Kl1);
+        mod2PID.setPIDgains(Kp2, Kd2, Ki2, Kf2, Kl2);
 
         // 2. Read Sensors (Volts -> Degrees)
-        double mod1P = readEncoder(mod1m1, m1Offset);
-        double mod2P = readEncoder(mod1m2, m2Offset);
+        double mod1P = readEncoder(mod1E, m1Offset);
+        double mod2P = readEncoder(mod2E, m2Offset);
+
+
 
         double heading = 0;
         boolean needsHeading = fieldCentric || (initialized && Math.abs(rot) < HEADING_LOCK_DEADBAND);
@@ -207,23 +221,16 @@ public class SwerveDrive {
 
         // 10. Telemetry
         telemetry.addData("Heading", heading);
-        telemetry.addData("M1 Angle/Ref", "%.1f / %.1f", mod1P, mod1reference);
-        telemetry.addData("M2 Angle/Ref", "%.1f / %.1f", mod2P, mod2reference);
+        telemetry.addData("M1 Angle/Ref", "%.1f / %.1f", mod1P, m1Eff[0]);
+        telemetry.addData("M2 Angle/Ref", "%.1f / %.1f", mod2P, m2Eff[0]);
+        telemetry.update();
 
-        FtcDashboard dashboard = FtcDashboard.getInstance();
-        TelemetryPacket packet = new TelemetryPacket();
-        packet.put("m1", mod1P);
-        packet.put("r1", mod1reference);
-        packet.put("m2", mod2P);
-        packet.put("r2", mod2reference);
-        dashboard.sendTelemetryPacket(packet);
     }
 
-    private double readEncoder(myDcMotorEx enc, double offset) {
+    private double readEncoder(AnalogInput enc, double offset) {
         // Parentheses here are critical! Do not remove.
-        //double raw = (enc.getCurrentPosition() - 0.043) / 3.1 * 360.0;
-        double currentTick = enc.getCurrentPosition();
-        return ((currentTick / (6260.5*2)) * 360);
+        double raw = (enc.getVoltage() - 0) / 3.2 * 360.0;
+        return AngleUnit.normalizeDegrees(raw - offset);
     }
 
     private double getHeading(double polarity) {
@@ -254,8 +261,8 @@ public class SwerveDrive {
         mod2PID.setPIDgains(Kp, Kd, Ki, Kf, Kl);
 
         // Read Current Angles
-        double mod1P = readEncoder(mod1m1, m1Offset);
-        double mod2P = readEncoder(mod1m2, m2Offset);
+        double mod1P = readEncoder(mod1E, m1Offset);
+        double mod2P = readEncoder(mod2E, m2Offset);
 
         // Wrap/Optimize
         mod1P = mathsOperations.angleWrap(mod1P);
@@ -277,7 +284,6 @@ public class SwerveDrive {
         telemetry.addData("Target", targetAngle);
         telemetry.addData("M1 Pos", mod1P);
         telemetry.addData("M2 Pos", mod2P);
-
     }
 
     public void updateTelemetry(Telemetry telem){
@@ -286,5 +292,11 @@ public class SwerveDrive {
 
     public void updateOdo(GoBildaPinpointDriver odom){
         odo = odom;
+    }
+    public void stopMotors() {
+        mod1m1.setPower(0);
+        mod1m2.setPower(0);
+        mod2m1.setPower(0);
+        mod2m2.setPower(0);
     }
 }

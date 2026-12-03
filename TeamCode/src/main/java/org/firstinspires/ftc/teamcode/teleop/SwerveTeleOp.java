@@ -33,7 +33,6 @@ public class SwerveTeleOp extends LinearOpMode {
 
 
         telemetry.addData("Status", "Ready. Run 'Module Zeroing' if wheels are not aligned.");
-        telemetry.update();
 
         waitForStart();
 
@@ -49,8 +48,8 @@ public class SwerveTeleOp extends LinearOpMode {
             double driveScale = SwerveTeleOpConfig.DRIVE_SPEED_SCALAR;
             double rotScale = SwerveTeleOpConfig.ROTATION_SPEED_SCALAR;
 
-            double strafe = -gamepad1.left_stick_x * driveScale;
-            double forward = gamepad1.left_stick_y * driveScale;
+            double strafe = gamepad1.left_stick_x * driveScale;
+            double forward = -gamepad1.left_stick_y * driveScale;
 
 
             double rot = gamepad1.right_stick_x * rotScale;
@@ -62,11 +61,16 @@ public class SwerveTeleOp extends LinearOpMode {
                     SwerveTeleOpConfig.module1Adjust,
                     SwerveTeleOpConfig.module2Adjust,
                     SwerveTeleOpConfig.module3Adjust,
-                    SwerveTeleOpConfig.Kp,
-                    SwerveTeleOpConfig.Kd,
-                    SwerveTeleOpConfig.Ki,
-                    SwerveTeleOpConfig.Kf,
-                    SwerveTeleOpConfig.Kl,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
                     SwerveTeleOpConfig.FIELD_CENTRIC,
                     SwerveTeleOpConfig.IMU_POLARITY,
                     SwerveTeleOpConfig.ROBOT_RADIUS
@@ -84,15 +88,14 @@ public class SwerveTeleOp extends LinearOpMode {
             long loopTime = currentTime - lastLoopTime;
             lastLoopTime = currentTime;
 
-            telemetry.addData("Loop Time (ms)", loopTime);
-            telemetry.addData("Frequency (Hz)", 1000.0 / loopTime);
 
 
 
 
 
             // 4. Update Telemetry
-            telemetry.update();
+            //telemetry.update();
         }
     }
+
 }

@@ -71,7 +71,7 @@ public class RegionalsTeleOp extends LinearOpMode {
     // Shooter PID (target 3500 RPM)
     private final PIDFController shooterPid = new PIDFController(0.00481, 0, 0, 0.00026);
     public static double SHOOTER_TICKS_PER_REV = 28.0;
-    public static double TARGET_SHOOTER_RPM = 2100;
+    public static double TARGET_SHOOTER_RPM = 2400;
 
     // State Machine States
 
@@ -157,6 +157,7 @@ public class RegionalsTeleOp extends LinearOpMode {
         telemetry.addLine("Initialized. Waiting for start...");
         telemetry.update();
         double angle = 0;
+        double override = 0;
 
         waitForStart();
         if (isStopRequested()) return;
@@ -187,20 +188,30 @@ public class RegionalsTeleOp extends LinearOpMode {
             } else if (gamepad1.y){
                 angle = angle - 0.001;
             }
+            if (gamepad1.start){
+                override = 1;
+            } else if (gamepad1.back){
+                override = 0;
+            }
             if (pixelErrorX != -99999) {
                 // 1. Pass raw sensor Y into the Kalman filter first
                 sensorKalmanFilterY.setParameters(KALMAN_SENSOR_Q, KALMAN_SENSOR_R);
                 double filteredY = sensorKalmanFilterY.update(pixelY);
 
                 // 2. Use the filtered sensor measurement to compute the regression
-                angle = 0.0022 * filteredY + 0.0643;
+                if (override == 0) {
+                    angle = -2335.5 * filteredY * filteredY + 1479.8*filteredY-97.372;
+                }
+
+                angle = Range.clip(angle, 0, 0.418);
 
                 telemetry.addData("raw Y", "%.1f", pixelY);
                 telemetry.addData("filtered Y", "%.1f", filteredY);
             } else {
                 sensorKalmanFilterY.reset();
             }
-
+            angle = Range.clip(angle, 0, 0.418);
+            telemetry.addData("override", "%.1f", override);
             telemetry.addData("angle", angle);
             telemetry.addData("x", pixelErrorX);
             pitch.setPosition(angle);
@@ -210,10 +221,10 @@ public class RegionalsTeleOp extends LinearOpMode {
             boolean currentL1 = gamepad1.left_bumper;
 
             // R1: forward transition (INTAKING -> IDLE -> SHOOTING)
-            if (currentL1) {
+            if ((currentL1)||(gamepad2.left_bumper)) {
                 currentState = RobotState.INTAKING;
                 stateTimer.reset();
-            } else if (currentR1){
+            } else if ((currentR1)||(gamepad2.right_bumper)){
                 currentState = RobotState.SHOOTING;
                 stateTimer.reset();
             } else{
@@ -275,17 +286,23 @@ public class RegionalsTeleOp extends LinearOpMode {
 
                     break;
             }
+
+            if (gamepad1.b){
+                intakeMotor.setPower(-1);
+                transferMotor.setPower(-1);
+            }
+
             odo.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
 
             // 1. Inputs
             double driveScale = SwerveTeleOpConfig.DRIVE_SPEED_SCALAR;
             double rotScale = SwerveTeleOpConfig.ROTATION_SPEED_SCALAR;
 
-            double strafe = gamepad1.left_stick_x * driveScale;
-            double forward = -gamepad1.left_stick_y * driveScale;
+            double strafe = -gamepad1.left_stick_x * driveScale;
+            double forward = gamepad1.left_stick_y * driveScale;
 
 
-            double rot = -gamepad1.right_stick_x * rotScale;
+            double rot = gamepad1.right_stick_x * rotScale;
 
             // 2. Drive Command
             // We pass ALL config values here so they update live!
@@ -294,11 +311,16 @@ public class RegionalsTeleOp extends LinearOpMode {
                     SwerveTeleOpConfig.module1Adjust,
                     SwerveTeleOpConfig.module2Adjust,
                     SwerveTeleOpConfig.module3Adjust,
-                    SwerveTeleOpConfig.Kp,
-                    SwerveTeleOpConfig.Kd,
-                    SwerveTeleOpConfig.Ki,
-                    SwerveTeleOpConfig.Kf,
-                    SwerveTeleOpConfig.Kl,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
                     SwerveTeleOpConfig.FIELD_CENTRIC,
                     SwerveTeleOpConfig.IMU_POLARITY,
                     SwerveTeleOpConfig.ROBOT_RADIUS
