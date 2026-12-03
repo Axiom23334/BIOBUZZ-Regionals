@@ -214,11 +214,9 @@ public class NationalsTeleop extends LinearOpMode {
             telemetry.addData("x", pixelErrorX);
             pitch.setPosition(angle);
             if (gamepad1.left_trigger_pressed){
-                stransferMotor.setPower(1);
-                mainTransfer.setPower(1);
-            } else if (gamepad1.right_trigger_pressed){
-                mainTransfer.setPower(1);
-                stransferMotor.setPower(0);
+                stransferMotor.setPower(-1);
+                mainTransfer.setPower(-1);
+
             } else if (gamepad1.left_bumper){
                 stransferMotor.setPower(1);
                 mainTransfer.setPower(1);

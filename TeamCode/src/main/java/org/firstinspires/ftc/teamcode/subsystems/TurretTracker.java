@@ -19,8 +19,8 @@ public class TurretTracker {
     // Turret encoder & physical limits
     // Soft limits in encoder ticks relative to 0 (straight forward on robot).
     // 450.0 ticks @ 2.5 ticks/deg = 180 degrees in either direction (+-180 deg)
-    public static double TICKS_PER_DEGREE = 2.5;
-    public static double TURRET_LIMIT_TICKS = 450.0; // 180 degrees left and right
+    public static double TICKS_PER_DEGREE = 1.494;
+    public static double TURRET_LIMIT_TICKS = 268.92; // 180 degrees left and right
     public static double DEAD_BAND_PIXELS = 2.5;     // Pixel error deadband
 
     // User Tunable Turret Offset (in pixels or encoder ticks)
@@ -31,9 +31,9 @@ public class TurretTracker {
     // Vision Control Gains (Primary Driver)
     // Note: pixelErrorX = 320 - centreX. positive pixelErrorX means target is LEFT.
     // Negative motor power rotates turret LEFT on this robot hardware.
-    public static double KP_VISION = -0.0025;   // Proportional vision gain (negative)
+    public static double KP_VISION = -0.002;   // Proportional vision gain (negative)
     public static double KD_VISION = 0.00015;   // Velocity damping gain (positive)
-    public static double MIN_MOVE_POWER = 0.1; // Overcome static motor friction
+    public static double MIN_MOVE_POWER = 0.05; // Overcome static motor friction
     public static double MAX_POWER = 0.85;      // Maximum motor power clamp
 
     // Pinpoint Position Holding Gains (When vision drops)
