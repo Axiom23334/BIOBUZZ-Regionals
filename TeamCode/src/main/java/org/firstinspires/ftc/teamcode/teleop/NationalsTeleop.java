@@ -25,8 +25,8 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
 import java.util.List;
-
-@TeleOp(name = "Nationals TeleOp", group = "Comp")
+// Remove Teleop tag to prevent accidental selection
+// @TeleOp(name = "Nationals TeleOp", group = "Comp")
 public class NationalsTeleop extends LinearOpMode {
 
     // Drive Motors (Diffy)
@@ -125,7 +125,7 @@ public class NationalsTeleop extends LinearOpMode {
         odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                 GoBildaPinpointDriver.EncoderDirection.REVERSED);
         swerve.updateOdo(odo);
-        // Shooting Status
+
 
 
 
