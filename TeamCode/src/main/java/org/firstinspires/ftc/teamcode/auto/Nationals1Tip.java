@@ -38,6 +38,9 @@ public class Nationals1Tip extends LinearOpMode {
     // Configurable Transfer Feed Duration
     public static double FEED_DURATION_SECONDS = 8.0;
 
+    // Gate target position during auto
+    public static double gatePos = 1;
+
     // Delay before execution (configurable on init via Dpad Left/Right or Dashboard)
     public static double START_DELAY_SECONDS = 0.0;
     public static double DELAY_STEP = 0.5;
@@ -103,6 +106,7 @@ public class Nationals1Tip extends LinearOpMode {
             while (opModeIsActive() && timer.seconds() < START_DELAY_SECONDS) {
                 // While waiting, we can start spinning up the flywheel so it is at full speed
                 spinUpShooter();
+                gate.setPosition(gatePos);
                 telemetry.addData("Status", "Waiting Start Delay... (%.1f / %.1f s)", timer.seconds(), START_DELAY_SECONDS);
                 telemetryShooter();
             }
@@ -127,14 +131,14 @@ public class Nationals1Tip extends LinearOpMode {
         // =========================================================================
         // 3. SET GATE TO POSITION 1 & RUN MAIN TRANSFER FOR 8 SECONDS
         // =========================================================================
-        gate.setPosition(1.0);
+        gate.setPosition(gatePos);
         mainTransfer.setPower(1.0);
         stransferMotor.setPower(0.0);
 
         timer.reset();
         while (opModeIsActive() && timer.seconds() < FEED_DURATION_SECONDS) {
             spinUpShooter();
-            gate.setPosition(1.0);
+            gate.setPosition(gatePos);
             mainTransfer.setPower(1.0);
 
             telemetry.addData("Status", "Shooting... (%.1f / %.1f s)", timer.seconds(), FEED_DURATION_SECONDS);

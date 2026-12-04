@@ -5,6 +5,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.util.Range;
 
@@ -13,7 +14,10 @@ import org.firstinspires.ftc.teamcode.subsystems.SwerveDrive;
 import org.firstinspires.ftc.teamcode.teleop.SwerveTeleOpConfig;
 import org.firstinspires.ftc.teamcode.util.drivers.GoBildaPinpointDriver;
 
-@Autonomous(name = "Swerve Auto", group = "Main")
+@Deprecated
+
+@Disabled
+@Autonomous(name = "Deprecatated: Swerve Auto", group = "DEPRECATED")
 public class SUPERSIGMAAURAFULAUTO extends LinearOpMode {
 
     // ==================================

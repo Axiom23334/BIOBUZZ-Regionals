@@ -63,9 +63,9 @@ public class NationalsTeleop extends LinearOpMode {
     private boolean diffy1Ready = false;
     private boolean diffy2Ready = false;
 
-    // Flipper servo positions
+    /* [UNUSED] Flipper servo positions
     public static double FLIPPER_DOWN = 0.0;
-    public static double FLIPPER_UP = 1.0;
+    public static double FLIPPER_UP = 1.0; */
 
     // Shooter PID (target 3500 RPM)
     private final PIDFController shooterPid = new PIDFController(0.0014, 0, 0, 0.00026);
@@ -243,15 +243,17 @@ public class NationalsTeleop extends LinearOpMode {
                     // First press: move gate to pos 0 & 1-pulse haptic feedback
                     leftBumperStage = 1;
                     rightBumperStage = 0;
-                    gamepad1.rumble(150);
+                    gamepad1.rumbleBlips(1);
                 } else if (leftBumperStage == 1) {
                     // Second press: begin holding gate at 0 and running motor
                     leftBumperStage = 2;
+                    gamepad1.rumbleBlips(2);
                 }
             } else if (!currentLeftBumper && lastL1) {
                 if (leftBumperStage == 2) {
                     // Released after second hold: return gate to 0.5 and stop motor
                     leftBumperStage = 0;
+                    gamepad1.stopRumble();
                 }
             }
 
@@ -261,15 +263,17 @@ public class NationalsTeleop extends LinearOpMode {
                     // First press: move gate to pos 1 & 1-pulse haptic feedback
                     rightBumperStage = 1;
                     leftBumperStage = 0;
-                    gamepad1.rumble(150);
+                    gamepad1.rumbleBlips(1);
                 } else if (rightBumperStage == 1) {
                     // Second press: begin holding gate at 1 and running motor
                     rightBumperStage = 2;
+                    gamepad1.rumbleBlips(2);
                 }
             } else if (!currentRightBumper && lastR1) {
                 if (rightBumperStage == 2) {
                     // Released after second hold: return gate to 0.5 and stop motor
                     rightBumperStage = 0;
+                    gamepad1.stopRumble();
                 }
             }
 
