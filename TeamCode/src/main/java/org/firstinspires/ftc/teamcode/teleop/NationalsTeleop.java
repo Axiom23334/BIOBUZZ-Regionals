@@ -68,9 +68,9 @@ public class NationalsTeleop extends LinearOpMode {
     public static double FLIPPER_UP = 1.0;
 
     // Shooter PID (target 3500 RPM)
-    private final PIDFController shooterPid = new PIDFController(0.00481, 0, 0, 0.00026);
+    private final PIDFController shooterPid = new PIDFController(0.0014, 0, 0, 0.00026);
     public static double SHOOTER_TICKS_PER_REV = 28.0;
-    public static double TARGET_SHOOTER_RPM = 2150;
+    public static double TARGET_SHOOTER_RPM = 2050;
 
     // State Machine States
 
@@ -217,11 +217,11 @@ public class NationalsTeleop extends LinearOpMode {
                 stransferMotor.setPower(-1);
                 mainTransfer.setPower(-1);
 
-            } else if (gamepad1.left_bumper){
+            } else if (gamepad1.right_bumper){
                 stransferMotor.setPower(1);
                 mainTransfer.setPower(1);
 
-            } else if (gamepad1.right_bumper){
+            } else if (gamepad1.left_bumper){
                 mainTransfer.setPower(1);
                 stransferMotor.setPower(0);
             } else{
@@ -243,7 +243,7 @@ public class NationalsTeleop extends LinearOpMode {
             double rotScale = SwerveTeleOpConfig.ROTATION_SPEED_SCALAR;
 
             double strafe = -gamepad1.left_stick_x * driveScale;
-            double forward = gamepad1.left_stick_y * driveScale;
+            double forward = -gamepad1.left_stick_y * driveScale;
 
 
             double rot = gamepad1.right_stick_x * rotScale;
