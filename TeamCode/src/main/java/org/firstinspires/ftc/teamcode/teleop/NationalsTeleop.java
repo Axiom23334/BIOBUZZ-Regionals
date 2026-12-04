@@ -90,6 +90,13 @@ public class NationalsTeleop extends LinearOpMode {
     private boolean lastDpadDown = false;
     private boolean lastDpadUp = false;
 
+    // Bumper state tracking for two-stage gate & feed control
+    // Stage 0: Neutral (gate 0.5)
+    // Stage 1: Primed (gate at 0 or 1, haptic pulse sent)
+    // Stage 2: Second push & hold (holds gate, runs motor)
+    private int leftBumperStage = 0;
+    private int rightBumperStage = 0;
+
     protected boolean isBlueAlliance = true;
 
     public void setAlliance(boolean isBlue) {
@@ -213,29 +220,105 @@ public class NationalsTeleop extends LinearOpMode {
             telemetry.addData("angle", angle);
             telemetry.addData("x", pixelErrorX);
             pitch.setPosition(angle);
-            if (gamepad1.left_trigger_pressed){
-                stransferMotor.setPower(-1);
-                mainTransfer.setPower(-1);
 
-            } else if (gamepad1.right_bumper){
-                stransferMotor.setPower(1);
-                mainTransfer.setPower(1);
+            // =========================================================================
+            // DUAL-SIDE INTAKE, GATE & TWO-STAGE BUMPER FEED CONTROL
+            // Left Side: stransferMotor (Secondary transfer) -> Gate Pos 0
+            // Right Side: mainTransfer (Main transfer)       -> Gate Pos 1
+            // Neutral:                                       -> Gate Pos 0.5
+            // =========================================================================
+            boolean leftTriggerPressed = gamepad1.left_trigger > 0.2 || gamepad1.left_trigger_pressed;
+            boolean rightTriggerPressed = gamepad1.right_trigger > 0.2 || gamepad1.right_trigger_pressed;
 
-            } else if (gamepad1.left_bumper){
-                mainTransfer.setPower(1);
-                stransferMotor.setPower(0);
-            } else{
-                mainTransfer.setPower(0);
-                stransferMotor.setPower(0);
+            boolean currentLeftBumper = gamepad1.left_bumper;
+            boolean currentRightBumper = gamepad1.right_bumper;
+
+            double mainPower = 0.0;
+            double stransferPower = 0.0;
+            double gateTargetPos = 0.5;
+
+            // --- 1. LEFT BUMPER STATE MACHINE (Secondary side: stransferMotor & Gate 0) ---
+            if (currentLeftBumper && !lastL1) {
+                if (leftBumperStage == 0) {
+                    // First press: move gate to pos 0 & 1-pulse haptic feedback
+                    leftBumperStage = 1;
+                    rightBumperStage = 0;
+                    gamepad1.rumble(150);
+                } else if (leftBumperStage == 1) {
+                    // Second press: begin holding gate at 0 and running motor
+                    leftBumperStage = 2;
+                }
+            } else if (!currentLeftBumper && lastL1) {
+                if (leftBumperStage == 2) {
+                    // Released after second hold: return gate to 0.5 and stop motor
+                    leftBumperStage = 0;
+                }
             }
 
-            if (gamepad1.x){
-                gate.setPosition(0);
-            } else if (gamepad1.b){
-                gate.setPosition(1);
-            } else{
-                gate.setPosition(0.5);
+            // --- 2. RIGHT BUMPER STATE MACHINE (Main side: mainTransfer & Gate 1) ---
+            if (currentRightBumper && !lastR1) {
+                if (rightBumperStage == 0) {
+                    // First press: move gate to pos 1 & 1-pulse haptic feedback
+                    rightBumperStage = 1;
+                    leftBumperStage = 0;
+                    gamepad1.rumble(150);
+                } else if (rightBumperStage == 1) {
+                    // Second press: begin holding gate at 1 and running motor
+                    rightBumperStage = 2;
+                }
+            } else if (!currentRightBumper && lastR1) {
+                if (rightBumperStage == 2) {
+                    // Released after second hold: return gate to 0.5 and stop motor
+                    rightBumperStage = 0;
+                }
             }
+
+            // --- 3. EXECUTE GATE POSITION & MOTOR POWERS ---
+            if (leftTriggerPressed) {
+                // Left trigger: intake secondary side (stransfer) and move gate to 0.5
+                stransferPower = 1.0;
+                gateTargetPos = 0.5;
+                leftBumperStage = 0;
+            } else if (rightTriggerPressed) {
+                // Right trigger: intake main side (mainTransfer) and move gate to 0.5
+                mainPower = 1.0;
+                gateTargetPos = 0.5;
+                rightBumperStage = 0;
+            } else if (currentLeftBumper && leftBumperStage == 2) {
+                // Second press and hold: hold gate at 0 and run stransferMotor continuously
+                stransferPower = 1.0;
+                gateTargetPos = 0.0;
+            } else if (leftBumperStage == 1) {
+                // First press: held at pos 0 awaiting second press
+                gateTargetPos = 0.0;
+            } else if (currentRightBumper && rightBumperStage == 2) {
+                // Second press and hold: hold gate at 1 and run mainTransfer continuously
+                mainPower = 1.0;
+                gateTargetPos = 1.0;
+            } else if (rightBumperStage == 1) {
+                // First press: held at pos 1 awaiting second press
+                gateTargetPos = 1.0;
+            } else {
+                gateTargetPos = 0.5;
+            }
+
+            // Manual gate override buttons if needed
+            if (gamepad1.x) {
+                gateTargetPos = 0.0;
+                leftBumperStage = 0;
+                rightBumperStage = 0;
+            } else if (gamepad1.b) {
+                gateTargetPos = 1.0;
+                leftBumperStage = 0;
+                rightBumperStage = 0;
+            }
+
+            gate.setPosition(gateTargetPos);
+            mainTransfer.setPower(mainPower);
+            stransferMotor.setPower(stransferPower);
+
+            lastL1 = currentLeftBumper;
+            lastR1 = currentRightBumper;
 
 
             // 1. Inputs
