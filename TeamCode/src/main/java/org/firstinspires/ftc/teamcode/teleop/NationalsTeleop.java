@@ -70,7 +70,7 @@ public class NationalsTeleop extends LinearOpMode {
     // Shooter PID (target 3500 RPM)
     private final PIDFController shooterPid = new PIDFController(0.0014, 0, 0, 0.00026);
     public static double SHOOTER_TICKS_PER_REV = 28.0;
-    public static double TARGET_SHOOTER_RPM = 2050;
+    public static double TARGET_SHOOTER_RPM = 2450;
 
     // State Machine States
 
@@ -187,6 +187,7 @@ public class NationalsTeleop extends LinearOpMode {
 
             telemetry.addData("Turret Pos", "%.0f", turretTracker.getTurretPosition());
             telemetry.addData("Turret Mode", turretTracker.getTrackerState());
+            telemetry.addData("Shooter RPM", TARGET_SHOOTER_RPM);
 
             if (gamepad1.a){
                 angle = angle + 0.001;
@@ -205,7 +206,7 @@ public class NationalsTeleop extends LinearOpMode {
 
                 // 2. Use the filtered sensor measurement to compute the regression
                 if (override == 0) {
-                    angle = -2335.5 * filteredY * filteredY + 1479.8*filteredY-97.372;
+                    angle = -1*(0.00001) * filteredY * filteredY + 0.0022*filteredY-0.0363;
                 }
 
                 angle = Range.clip(angle, 0, 0.418);
@@ -227,11 +228,11 @@ public class NationalsTeleop extends LinearOpMode {
             // Right Side: mainTransfer (Main transfer)       -> Gate Pos 1
             // Neutral:                                       -> Gate Pos 0.5
             // =========================================================================
-            boolean leftTriggerPressed = gamepad1.left_trigger > 0.2 || gamepad1.left_trigger_pressed;
-            boolean rightTriggerPressed = gamepad1.right_trigger > 0.2 || gamepad1.right_trigger_pressed;
+            boolean leftTriggerPressed = gamepad1.right_trigger > 0.2 || gamepad1.right_trigger_pressed;
+            boolean rightTriggerPressed = gamepad1.left_trigger > 0.2 || gamepad1.left_trigger_pressed;
 
-            boolean currentLeftBumper = gamepad1.left_bumper;
-            boolean currentRightBumper = gamepad1.right_bumper;
+            boolean currentLeftBumper = gamepad1.right_bumper;
+            boolean currentRightBumper = gamepad1.left_bumper;
 
             double mainPower = 0.0;
             double stransferPower = 0.0;
@@ -291,9 +292,11 @@ public class NationalsTeleop extends LinearOpMode {
             } else if (currentLeftBumper && leftBumperStage == 2) {
                 // Second press and hold: hold gate at 0 and run stransferMotor continuously
                 stransferPower = 1.0;
+                mainPower = 1.0;
                 gateTargetPos = 0.0;
             } else if (leftBumperStage == 1) {
                 // First press: held at pos 0 awaiting second press
+                mainPower = 0;
                 gateTargetPos = 0.0;
             } else if (currentRightBumper && rightBumperStage == 2) {
                 // Second press and hold: hold gate at 1 and run mainTransfer continuously
@@ -301,28 +304,31 @@ public class NationalsTeleop extends LinearOpMode {
                 gateTargetPos = 1.0;
             } else if (rightBumperStage == 1) {
                 // First press: held at pos 1 awaiting second press
+                mainPower = 0;
                 gateTargetPos = 1.0;
             } else {
                 gateTargetPos = 0.5;
             }
 
             // Manual gate override buttons if needed
-            if (gamepad1.x) {
-                gateTargetPos = 0.0;
-                leftBumperStage = 0;
-                rightBumperStage = 0;
-            } else if (gamepad1.b) {
-                gateTargetPos = 1.0;
-                leftBumperStage = 0;
-                rightBumperStage = 0;
-            }
 
+            if (gamepad1.x){
+                stransferPower = -1;
+                mainPower = -1;
+                gateTargetPos = 0.0;
+            }
+            if (gamepad1.b){
+                stransferPower = -1;
+                mainPower = -1;
+                gateTargetPos = 0.5;
+            }
             gate.setPosition(gateTargetPos);
             mainTransfer.setPower(mainPower);
             stransferMotor.setPower(stransferPower);
 
             lastL1 = currentLeftBumper;
             lastR1 = currentRightBumper;
+
 
 
             // 1. Inputs
@@ -336,6 +342,7 @@ public class NationalsTeleop extends LinearOpMode {
             double rot = gamepad1.right_stick_x * rotScale;
 
             // 2. Drive Command
+            // We pass ALL config values here so they update live!
             // We pass ALL config values here so they update live!
             swerve.drive(
                     strafe, forward, rot,
@@ -391,13 +398,14 @@ public class NationalsTeleop extends LinearOpMode {
             shooterMotor.setPower(shooterPower);
             //telemetry.addData("Shooter RPM", "%.0f / %.0f", currentRPM, TARGET_SHOOTER_RPM);
             telemetry.addData("angle", angle);
-             currentTicksPerSec = shooterMotor.getVelocity();
-             currentRPM = (-currentTicksPerSec * 60.0) / SHOOTER_TICKS_PER_REV;
+            currentTicksPerSec = shooterMotor.getVelocity();
+            currentRPM = (-currentTicksPerSec * 60.0) / SHOOTER_TICKS_PER_REV;
             telemetry.addData("Shooter RPM", "%.0f / %.0f", currentRPM, TARGET_SHOOTER_RPM);
             telemetry.update();
 
 
         }
+        telemetry.addData("Shooter RPM", "%.0f / %.0f", TARGET_SHOOTER_RPM);
 
         // Clean up on stop
         frontRightMotor.setPower(0);

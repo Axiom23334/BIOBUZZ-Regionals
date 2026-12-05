@@ -25,7 +25,7 @@ public class TurretTracker {
 
     // User Tunable Turret Offset (in pixels or encoder ticks)
     // Positive shifts aim to the left, negative shifts aim to the right
-    public static double TURRET_AIM_OFFSET_PIXELS = 0.0;
+    public static double TURRET_AIM_OFFSET_PIXELS = 1.0;
     public static double TURRET_ENCODER_OFFSET_TICKS = 0.0;
 
     // Vision Control Gains (Primary Driver)

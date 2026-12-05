@@ -8,13 +8,13 @@ public class SwerveTeleOpConfig {
     // =========================================================
     // 1. PID COEFFICIENTS (Edit these live to tune holding power)
     // =========================================================
-    public static double Kp1 = 0.068;
-    public static double Kd1 = 0;
+    public static double Kp1 = 0.04;
+    public static double Kd1 = 0.0002;
     public static double Ki1 = 0; // Usually 0 for drive modules
     public static double Kf1 = 0;
     public static double Kl1 = 0.0; // Integral limit
 
-    public static double Kp2 = 0.07;
+    public static double Kp2 = 0.03;
     public static double Kd2 = 0;
     public static double Ki2 = 0; // Usually 0 for drive modules
     public static double Kf2 = 0;
@@ -24,15 +24,15 @@ public class SwerveTeleOpConfig {
     // 2. MODULE OFFSETS (Values from your Zeroing OpMode)
     // =========================================================
     // Enter the raw angles you read when wheels are pointing FORWARD
-    public static double module1Adjust =  183;
-    public static double module2Adjust = -110;
+    public static double module1Adjust =  260;
+    public static double module2Adjust = 30;
     public static double module3Adjust = 0;
 
     // =========================================================
     // 3. DRIVER PREFERENCES
     // =========================================================
     public static double DRIVE_SPEED_SCALAR = 1.0;
-    public static double ROTATION_SPEED_SCALAR = 0.8;
+    public static double ROTATION_SPEED_SCALAR = 1;
     public static boolean FIELD_CENTRIC = false;
     public static boolean USE_IMU = false;
 

@@ -13,12 +13,17 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 import com.seattlesolvers.solverslib.controller.PIDFController;
 
+import org.firstinspires.ftc.teamcode.subsystems.SwerveDrive;
+import org.firstinspires.ftc.teamcode.teleop.SwerveTeleOpConfig;
+import org.firstinspires.ftc.teamcode.util.drivers.GoBildaPinpointDriver;
+
 @Config
 @Autonomous(name = "Nationals 1 Tip Autonomous", group = "Comp")
 public class Nationals1Tip extends LinearOpMode {
 
     // Mechanism Hardware
     private DcMotorEx mainTransfer;
+    long lastLoopTime = 0;
     private DcMotorEx stransferMotor;
     private DcMotorEx shooterMotor;
     private Servo gate;
@@ -26,8 +31,8 @@ public class Nationals1Tip extends LinearOpMode {
 
     // Shooter PID (matching NationalsTeleop tuning)
     public static double SHOOTER_TICKS_PER_REV = 28.0;
-    public static double TARGET_SHOOTER_RPM = 2150.0;
-    public static double HOOD_PITCH_POSITION = 0.25; // Default launch angle for 1-tip
+    public static double TARGET_SHOOTER_RPM = 2350;
+    public static double HOOD_PITCH_POSITION = 0; // Default launch angle for 1-tip
 
     public static double kP = 0.00481;
     public static double kI = 0.0;
@@ -36,10 +41,10 @@ public class Nationals1Tip extends LinearOpMode {
     private final PIDFController shooterPid = new PIDFController(kP, kI, kD, kF);
 
     // Configurable Transfer Feed Duration
-    public static double FEED_DURATION_SECONDS = 8.0;
+    public static double FEED_DURATION_SECONDS = 4;
 
     // Gate target position during auto
-    public static double gatePos = 1;
+    public static double gatePos = 0;
 
     // Delay before execution (configurable on init via Dpad Left/Right or Dashboard)
     public static double START_DELAY_SECONDS = 0.0;
@@ -53,6 +58,22 @@ public class Nationals1Tip extends LinearOpMode {
     public void runOpMode() throws InterruptedException {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
+        // Init Subsystems
+        SwerveDrive swerve = new SwerveDrive(telemetry, hardwareMap);
+        GoBildaPinpointDriver odo = hardwareMap.get(GoBildaPinpointDriver.class, "odo");
+        odo.setOffsets(-170.5, 42.023);
+        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+        odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
+                GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        swerve.updateOdo(odo);
+        // Shooting Status
+
+
+
+        telemetry.addData("Status", "Ready. Run 'Module Zeroing' if wheels are not aligned.");
+
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+
         // Initialize Hardware
         mainTransfer = hardwareMap.get(DcMotorEx.class, "mainTransfer");
         stransferMotor = hardwareMap.get(DcMotorEx.class, "stransferMotor");
@@ -64,7 +85,7 @@ public class Nationals1Tip extends LinearOpMode {
         stransferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Keep gate at 0.5 and pitch initialized
-        gate.setPosition(0.5);
+        gate.setPosition(gatePos);
         pitch.setPosition(HOOD_PITCH_POSITION);
 
         // =========================================================================
@@ -128,18 +149,65 @@ public class Nationals1Tip extends LinearOpMode {
             }
         }
 
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 0.6) {
+            swerve.drive(
+                    0, -0.8, 0,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
+
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 0.1) {
+            swerve.drive(
+                    0, 0, 0,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
+
         // =========================================================================
         // 3. SET GATE TO POSITION 1 & RUN MAIN TRANSFER FOR 8 SECONDS
         // =========================================================================
-        gate.setPosition(gatePos);
+
         mainTransfer.setPower(1.0);
-        stransferMotor.setPower(0.0);
+        stransferMotor.setPower(1);
 
         timer.reset();
         while (opModeIsActive() && timer.seconds() < FEED_DURATION_SECONDS) {
             spinUpShooter();
             gate.setPosition(gatePos);
             mainTransfer.setPower(1.0);
+            stransferMotor.setPower(1);
 
             telemetry.addData("Status", "Shooting... (%.1f / %.1f s)", timer.seconds(), FEED_DURATION_SECONDS);
             telemetryShooter();
@@ -151,7 +219,96 @@ public class Nationals1Tip extends LinearOpMode {
         mainTransfer.setPower(0.0);
         stransferMotor.setPower(0.0);
         shooterMotor.setPower(0.0);
-        gate.setPosition(0.5);
+        gate.setPosition(gatePos);
+
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 0.55) {
+            swerve.drive(
+                    0, 0, 0.8,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 0.1) {
+            swerve.drive(
+                    0, 0, 0,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 1.1) {
+            swerve.drive(
+                    0, -0.8, 0,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
+        timer.reset();
+        while (opModeIsActive() && timer.seconds() < 5) {
+            swerve.drive(
+                    0, 0, 0,
+                    SwerveTeleOpConfig.module1Adjust,
+                    SwerveTeleOpConfig.module2Adjust,
+                    SwerveTeleOpConfig.module3Adjust,
+                    SwerveTeleOpConfig.Kp1,
+                    SwerveTeleOpConfig.Kd1,
+                    SwerveTeleOpConfig.Ki1,
+                    SwerveTeleOpConfig.Kf1,
+                    SwerveTeleOpConfig.Kl1,
+                    SwerveTeleOpConfig.Kp2,
+                    SwerveTeleOpConfig.Kd2,
+                    SwerveTeleOpConfig.Ki2,
+                    SwerveTeleOpConfig.Kf2,
+                    SwerveTeleOpConfig.Kl2,
+                    SwerveTeleOpConfig.FIELD_CENTRIC,
+                    SwerveTeleOpConfig.IMU_POLARITY,
+                    SwerveTeleOpConfig.ROBOT_RADIUS
+            );
+        }
 
         telemetry.addData("Status", "Autonomous Complete. Stopped.");
         telemetry.update();
